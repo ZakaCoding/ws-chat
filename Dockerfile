@@ -2,6 +2,7 @@ FROM dunglas/frankenphp:1-php8.3-bookworm
 
 RUN install-php-extensions \
         intl \
+        bcmath \
         opcache \
         pcntl \
         pdo_sqlite \
