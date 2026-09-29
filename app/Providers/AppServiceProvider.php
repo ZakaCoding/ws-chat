@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Auth\ConversationGuestGuard;
+use App\Auth\WorkDeskGuestGuard;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +36,11 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
 
         Auth::extend('conversation-guest', fn (): ConversationGuestGuard => new ConversationGuestGuard);
+        Auth::extend('work-desk-guest', fn (): WorkDeskGuestGuard => new WorkDeskGuestGuard);
+
+        RateLimiter::for('work-join', fn (Request $request): Limit => Limit::perMinute(6)->by('work-join|'.$request->ip()));
+        RateLimiter::for('work-auth', fn (Request $request): Limit => Limit::perMinute(30)->by('work-auth|'.hash('sha256', (string) $request->bearerToken()).'|'.$request->ip()));
+        RateLimiter::for('work-cursor', fn (Request $request): Limit => Limit::perSecond(15)->by('work-cursor|'.hash('sha256', (string) $request->bearerToken()).'|'.$request->ip()));
 
         RateLimiter::for('conversation-creation', fn (Request $request): Limit => Limit::perMinute(
             (int) config('chat.rate_limits.conversation_creation_per_minute'),

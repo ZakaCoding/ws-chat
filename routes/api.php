@@ -8,7 +8,10 @@ use App\Http\Controllers\Api\Operator\BroadcastAuthController;
 use App\Http\Controllers\Api\Operator\ConversationController as OperatorConversationController;
 use App\Http\Controllers\Api\Operator\ConversationMessageController as OperatorConversationMessageController;
 use App\Http\Controllers\Api\PushSubscriptionController;
+use App\Http\Controllers\Api\WorkDeskController;
+use App\Http\Controllers\Api\WorkDeskCursorController;
 use App\Models\Conversation;
+use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
 Route::model('conversation', Conversation::class);
@@ -21,6 +24,12 @@ Route::middleware(['auth:sanctum', 'operator'])->prefix('operator')->group(funct
 });
 
 Route::get('/push/config', [PushSubscriptionController::class, 'config']);
+
+Route::post('/work/desk/join', [WorkDeskController::class, 'join'])->middleware('throttle:work-join');
+Route::middleware('work.guest')->prefix('work/desk')->group(function (): void {
+    Route::post('/broadcasting/auth', [BroadcastController::class, 'authenticate'])->middleware('throttle:work-auth');
+    Route::post('/cursor', WorkDeskCursorController::class)->middleware('throttle:work-cursor');
+});
 
 Route::post('/conversations', [ConversationController::class, 'store'])
     ->middleware('throttle:conversation-creation');

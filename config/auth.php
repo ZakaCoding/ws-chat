@@ -38,6 +38,9 @@ return [
     */
 
     'guards' => [
+        'work-desk' => [
+            'driver' => 'work-desk-guest',
+        ],
         'web' => [
             'driver' => 'session',
             'provider' => 'users',

@@ -3,6 +3,7 @@
 use App\Http\Middleware\AuthenticateConversationBroadcast;
 use App\Http\Middleware\AuthenticateConversationGuest;
 use App\Http\Middleware\AuthenticateOperator;
+use App\Http\Middleware\AuthenticateWorkDeskGuest;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -39,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'conversation.guest' => AuthenticateConversationGuest::class,
+            'work.guest' => AuthenticateWorkDeskGuest::class,
             'operator' => AuthenticateOperator::class,
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,

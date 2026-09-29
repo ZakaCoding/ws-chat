@@ -68,6 +68,14 @@ curl https://chat.zakacoding.dev/api/operator/auth/me \
 
 Use the returned token for the operator conversation endpoints and `POST /api/operator/broadcasting/auth` (read ability). Reply and close/reopen operations require `chat:reply`. Logout is `DELETE /api/operator/auth/logout` and revokes only the current device. The static frontend should keep the token in runtime device storage, never in the build or a URL. Configure `CORS_ALLOWED_ORIGINS` and `REVERB_ALLOWED_ORIGINS` with `https://zakacoding.github.io` plus explicit local origins; credentials remain disabled.
 
+### Work desk presence
+
+The portfolio's Work page uses the existing Reverb app on the dedicated `presence-work.desk` channel. `POST /api/work/desk/join` accepts a display name, normalizes it, and returns an encrypted one-hour guest credential with a fresh member ID for each tab. The frontend keeps this credential only in memory. `POST /api/work/desk/broadcasting/auth` accepts only that credential and only authorizes `presence-work.desk`; chat and operator tokens cannot join it. Presence member info is the source of displayed names. `POST /api/work/desk/cursor` validates normalized coordinates (or `active: false`) and broadcasts an immediate `work.cursor` event tagged with the authenticated member ID. Cursor events contain no names and no Work identity or position is stored in the chat database.
+
+No new Fly secret is required. Keep the existing `REVERB_ALLOWED_ORIGINS` limited to `zakacoding.github.io` and any actual portfolio alias, and `CORS_ALLOWED_ORIGINS` limited to their HTTPS origins. The current Reverb `accept_client_events_from=members` setting supports chat typing; Work cursor positions use the authenticated HTTP relay instead. Reverb's 10 KB message and request limits remain in place; Work joins, auth, and position posts have separate per-IP or per-credential limits (6/minute, 30/minute, and 15/second respectively).
+
+Manual check before release: open Work in two independent browser sessions and confirm neither subscribes before joining; join with different names, move one pointer over the board, and verify the other sees its name but the sender does not. Leave, close a tab, and disconnect one session to confirm presence cleanup. Check idle hiding, resize, scroll, duplicate tabs, invalid names, and rejected chat-token authorization. Run `php artisan test --compact tests/Feature/Broadcasting/WorkDeskPresenceTest.php` as part of review.
+
 ## Realtime contract
 
 Authorize private subscriptions at `POST /broadcasting/auth` for guests, or `POST /api/operator/broadcasting/auth` for operators. Guests send their conversation bearer token; operators send the Sanctum bearer token.
