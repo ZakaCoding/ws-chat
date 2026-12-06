@@ -1,0 +1,21 @@
+# Appended to /opt/zakacoding-cloud/proxy/Caddyfile on zc-ovh (host Caddy).
+# Cloudflare (proxied, SSL Full) adds X-ZC-Origin-Verify for this host too;
+# the shared origin guard rejects anything that skipped Cloudflare.
+chat.zakacoding.dev {
+	route {
+		import /config/zc-origin-guard.caddy
+		header {
+			Strict-Transport-Security "max-age=31536000"
+			>X-Content-Type-Options "nosniff"
+			-Server
+		}
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy ws-chat:8080 {
+			# Cloudflare is the only way in, so its client IP is authoritative.
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			header_up X-Forwarded-Proto https
+		}
+	}
+}

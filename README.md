@@ -59,10 +59,10 @@ curl -X POST http://127.0.0.1:8000/api/conversations/CONVERSATION_ID/messages \
 Operator authentication uses expiring, revocable Laravel Sanctum Bearer tokens. Create an account interactively with `php artisan operator:create`; revoke all its device tokens with `php artisan operator:revoke-tokens operator@example.com`. Tokens have only `chat:read` and `chat:reply` abilities and default to 90 days (`OPERATOR_TOKEN_TTL_DAYS`).
 
 ```bash
-curl -X POST https://ws-chat-zakacoding.fly.dev/api/operator/auth/login \
+curl -X POST https://chat.zakacoding.dev/api/operator/auth/login \
   -H 'Accept: application/json' -H 'Content-Type: application/json' \
   -d '{"email":"operator@example.com","password":"REPLACE_ME","device_name":"Zaka iPhone"}'
-curl https://ws-chat-zakacoding.fly.dev/api/operator/auth/me \
+curl https://chat.zakacoding.dev/api/operator/auth/me \
   -H 'Accept: application/json' -H 'Authorization: Bearer REPLACE_ME'
 ```
 
@@ -123,3 +123,13 @@ fly status -a ws-chat-zakacoding
 ```
 
 The container creates the SQLite file, runs `php artisan migrate --force`, caches Laravel configuration and routes, and then starts all three services. Configure `REVERB_ALLOWED_ORIGINS` with `fly secrets set` when the production frontend origin is known.
+
+## Production (zc-ovh)
+
+Since 7 Dec 2026 the backend runs at `https://chat.zakacoding.dev` on the shared OVH VPS, not Fly (the Fly account is suspended). Files live in `deploy/ovh/`:
+
+- `compose.yaml` — compose project `ws-chat` in `/opt/ws-chat`, joined to the host Caddy network `zakacoding-cloud_edge` as `ws-chat:8080`; limits 384 MB RAM (no swap), 1 CPU, 256 pids; SQLite in the `ws_chat_data` volume.
+- `env.example` — template for `/opt/ws-chat/.env` (root, mode 600). `TRUSTED_PROXIES` lets rate limits see the real client IP, which Caddy takes from `CF-Connecting-IP`.
+- `Caddyfile.snippet` — the site block in the host Caddyfile, behind the shared Cloudflare origin guard.
+
+Release: build the image with `--label org.opencontainers.image.revision=<sha>`, `docker save` → `scp` → `docker load` on the host, set `WS_CHAT_IMAGE` and `docker compose -f deploy/ovh/compose.yaml up -d` from `/opt/ws-chat`. Create the operator with `docker compose exec ws-chat runuser -u www-data -- php artisan operator:create`.
