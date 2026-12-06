@@ -132,4 +132,4 @@ Since 7 Dec 2026 the backend runs at `https://chat.zakacoding.dev` on the shared
 - `env.example` — template for `/opt/ws-chat/.env` (root, mode 600). `TRUSTED_PROXIES` lets rate limits see the real client IP, which Caddy takes from `CF-Connecting-IP`.
 - `Caddyfile.snippet` — the site block in the host Caddyfile, behind the shared Cloudflare origin guard.
 
-Release: build the image with `--label org.opencontainers.image.revision=<sha>`, `docker save` → `scp` → `docker load` on the host, set `WS_CHAT_IMAGE` and `docker compose -f deploy/ovh/compose.yaml up -d` from `/opt/ws-chat`. Create the operator with `docker compose exec ws-chat runuser -u www-data -- php artisan operator:create`.
+Release: build the image with `--label org.opencontainers.image.revision=<sha>`, `docker save` → `scp` → `docker load` on the host, update `WS_CHAT_IMAGE` in `/opt/ws-chat/.env` and run `sudo docker compose up -d` in `/opt/ws-chat`. Create the operator with `sudo docker compose exec ws-chat runuser -u www-data -- php artisan operator:create`.
