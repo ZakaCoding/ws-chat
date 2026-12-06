@@ -2,6 +2,10 @@
 # Cloudflare (proxied, SSL Full) adds X-ZC-Origin-Verify for this host too;
 # the shared origin guard rejects anything that skipped Cloudflare.
 chat.zakacoding.dev {
+	# Cloudflare SSL mode is Full (not Strict), so an internal cert is enough and
+	# avoids ACME through the proxy. Switch to a Cloudflare Origin CA cert before
+	# moving the zone to Full (strict).
+	tls internal
 	route {
 		import /config/zc-origin-guard.caddy
 		header {
