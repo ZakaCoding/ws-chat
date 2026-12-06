@@ -1,0 +1,45 @@
+# ws-chat on the shared OVH VPS (zc-ovh), served as https://chat.zakacoding.dev.
+# The host Caddy (zakacoding-cloud project) terminates TLS behind Cloudflare
+# and proxies to this container over the external `zakacoding-cloud_edge`
+# network. No host port is published.
+#
+# Limits keep the chat from starving Design Studio on the same 8 GB host.
+name: ws-chat
+
+services:
+  ws-chat:
+    image: ${WS_CHAT_IMAGE:?Set WS_CHAT_IMAGE}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_DATABASE: /data/database.sqlite
+    volumes:
+      - ws_chat_data:/data
+    networks:
+      edge:
+        aliases: [ws-chat]
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 1.0
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@file_get_contents(\"http://127.0.0.1:8080/up\", false, stream_context_create([\"http\"=>[\"header\"=>\"X-Forwarded-Proto: https\"]])) === false ? 1 : 0);'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  ws_chat_data:
+
+networks:
+  edge:
+    name: zakacoding-cloud_edge
+    external: true

@@ -22,6 +22,21 @@ return Application::configure(basePath: dirname(__DIR__))
         ['middleware' => [AuthenticateConversationBroadcast::class, 'throttle:broadcast-auth']],
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Rate limits key on the client IP. Behind Cloudflare + the host Caddy,
+        // REMOTE_ADDR is the proxy, so trust only the listed proxy ranges
+        // (empty = trust none) and read the client IP from X-Forwarded-For.
+        $trustedProxies = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TRUSTED_PROXIES', '')),
+        )));
+
+        if ($trustedProxies !== []) {
+            $middleware->trustProxies(
+                at: $trustedProxies,
+                headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
+            );
+        }
+
         $middleware->alias([
             'conversation.guest' => AuthenticateConversationGuest::class,
             'operator' => AuthenticateOperator::class,
