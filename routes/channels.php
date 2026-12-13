@@ -11,3 +11,7 @@ Broadcast::channel('conversation.{conversationId}', ConversationChannel::class, 
 Broadcast::channel('operator.inbox', fn (User $user): bool => $user->is_operator, [
     'guards' => ['sanctum'],
 ]);
+
+Broadcast::channel('work.desk', fn ($guest): array => ['id' => $guest->id, 'name' => $guest->name], [
+    'guards' => ['work-desk'],
+]);
