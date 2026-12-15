@@ -6,18 +6,27 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ConversationResource;
 use App\Models\Conversation;
 use App\Services\ConversationService;
+use App\Services\TurnstileVerifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ConversationController extends Controller
 {
-    public function store(Request $request, ConversationService $conversations): JsonResponse
+    public function store(Request $request, ConversationService $conversations, TurnstileVerifier $turnstile): JsonResponse
     {
         $request->validate([
             'ai' => ['sometimes', 'boolean'],
+            'turnstile' => ['sometimes', 'nullable', 'string', 'max:2048'],
         ]);
 
-        $result = $conversations->createForGuest($request->boolean('ai'));
+        // Without a passed Turnstile check the visitor still reaches Zaka, just
+        // not his AI.
+        $ai = $request->boolean('ai');
+        if ($ai && $turnstile->enabled()) {
+            $ai = $turnstile->verify($request->input('turnstile'), (string) $request->ip());
+        }
+
+        $result = $conversations->createForGuest($ai);
         $conversation = $result['conversation'];
 
         return response()->json([

@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Auth\ConversationGuestGuard;
 use App\Auth\WorkDeskGuestGuard;
+use App\Models\Conversation;
+use App\Support\ClientNetwork;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -42,17 +44,40 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('work-auth', fn (Request $request): Limit => Limit::perMinute(30)->by('work-auth|'.hash('sha256', (string) $request->bearerToken()).'|'.$request->ip()));
         RateLimiter::for('work-cursor', fn (Request $request): Limit => Limit::perSecond(15)->by('work-cursor|'.hash('sha256', (string) $request->bearerToken()).'|'.$request->ip()));
 
-        RateLimiter::for('conversation-creation', fn (Request $request): Limit => Limit::perMinute(
-            (int) config('chat.rate_limits.conversation_creation_per_minute'),
-        )->by('conversation-create|'.$request->ip()));
+        RateLimiter::for('conversation-creation', function (Request $request): array {
+            $network = ClientNetwork::key($request);
+            $limits = [Limit::perMinute((int) config('chat.rate_limits.conversation_creation_per_minute'))->by('conversation-create|'.$network)];
 
-        RateLimiter::for('guest-messages', function (Request $request): Limit {
+            // Each AI conversation is a fresh budget of AI replies, so they are
+            // also counted per day.
+            if ($request->boolean('ai')) {
+                $limits[] = Limit::perDay((int) config('ai.limits.conversations_per_day_per_network'))->by('ai-conversation-create|'.$network);
+            }
+
+            return $limits;
+        });
+
+        RateLimiter::for('guest-messages', function (Request $request): array {
             $conversation = $request->route('conversation');
             $conversationId = is_object($conversation) ? (string) $conversation->getKey() : (string) $conversation;
             $credentialKey = hash('sha256', (string) $request->bearerToken());
+            $network = ClientNetwork::key($request);
 
-            return Limit::perMinute((int) config('chat.rate_limits.guest_messages_per_minute'))
-                ->by('guest-message|'.$conversationId.'|'.$credentialKey.'|'.$request->ip());
+            $limits = [Limit::perMinute((int) config('chat.rate_limits.guest_messages_per_minute'))
+                ->by('guest-message|'.$conversationId.'|'.$credentialKey.'|'.$network)];
+
+            // Every message in an AI conversation may cost a call, so a script
+            // sending in a loop is held to a person's pace.
+            // Limiters run before route binding, so the id may still be a string.
+            $aiEnabled = $conversation instanceof Conversation
+                ? $conversation->ai_enabled
+                : (bool) Conversation::query()->whereKey($conversationId)->value('ai_enabled');
+            if ($aiEnabled) {
+                $limits[] = Limit::perMinute((int) config('ai.limits.messages_per_minute'))->by('ai-message|'.$conversationId);
+                $limits[] = Limit::perDay((int) config('ai.limits.messages_per_day_per_network'))->by('ai-message-day|'.$network);
+            }
+
+            return $limits;
         });
 
         RateLimiter::for('broadcast-auth', function (Request $request): Limit {
