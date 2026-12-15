@@ -4,6 +4,7 @@ use App\Http\Middleware\AuthenticateConversationBroadcast;
 use App\Http\Middleware\AuthenticateConversationGuest;
 use App\Http\Middleware\AuthenticateOperator;
 use App\Http\Middleware\AuthenticateWorkDeskGuest;
+use App\Http\Middleware\UseOperatorCookie;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -37,6 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
             );
         }
+
+        // The Desk's session cookie becomes a bearer token before auth:sanctum runs.
+        $middleware->api(prepend: [UseOperatorCookie::class]);
 
         $middleware->alias([
             'conversation.guest' => AuthenticateConversationGuest::class,

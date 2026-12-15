@@ -21,5 +21,6 @@ return [
 
     'max_age' => 86400,
 
-    'supports_credentials' => false,
+    // The Desk's session cookie (allowed origins are always an explicit list).
+    'supports_credentials' => true,
 ];
