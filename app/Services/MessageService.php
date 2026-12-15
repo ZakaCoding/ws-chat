@@ -6,6 +6,7 @@ use App\ConversationStatus;
 use App\Events\MessageCreated;
 use App\Exceptions\ConversationClosedException;
 use App\Jobs\DispatchMessageNotifications;
+use App\Jobs\GenerateAiReply;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Participant;
@@ -24,8 +25,13 @@ class MessageService
 
         return DB::transaction(function () use ($conversation, $participant, $body, $clientMessageId): Message {
             $lockedConversation = $this->lockOpenConversation($conversation);
+            $message = $this->storeMessage($lockedConversation, $participant, $body, $clientMessageId);
 
-            return $this->storeMessage($lockedConversation, $participant, $body, $clientMessageId);
+            if ($message->wasRecentlyCreated && $lockedConversation->isAiActive()) {
+                GenerateAiReply::dispatch($message->id)->afterCommit();
+            }
+
+            return $message;
         });
     }
 
@@ -33,6 +39,11 @@ class MessageService
     {
         return DB::transaction(function () use ($conversation, $operator, $body, $clientMessageId): Message {
             $lockedConversation = $this->lockOpenConversation($conversation);
+
+            if ($lockedConversation->ai_enabled && $lockedConversation->ai_paused_at === null) {
+                $lockedConversation->update(['ai_paused_at' => now()]);
+            }
+
             $participant = Participant::query()->firstOrCreate(
                 [
                     'conversation_id' => $lockedConversation->id,
@@ -45,6 +56,29 @@ class MessageService
             );
 
             return $this->storeMessage($lockedConversation, $participant, $body, $clientMessageId);
+        });
+    }
+
+    /**
+     * Store a reply from the AI first responder and broadcast it like any other message.
+     */
+    public function createForAssistant(Conversation $conversation, string $body): Message
+    {
+        return DB::transaction(function () use ($conversation, $body): Message {
+            $lockedConversation = $this->lockOpenConversation($conversation);
+            $participant = Participant::query()->firstOrCreate(
+                [
+                    'conversation_id' => $lockedConversation->id,
+                    'type' => ParticipantType::Assistant,
+                ],
+                [
+                    'user_id' => null,
+                    'name' => "Zaka's AI",
+                    'token_hash' => null,
+                ],
+            );
+
+            return $this->storeMessage($lockedConversation, $participant, $body);
         });
     }
 

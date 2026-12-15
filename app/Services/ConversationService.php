@@ -13,13 +13,14 @@ class ConversationService
     /**
      * @return array{conversation: Conversation, token: string}
      */
-    public function createForGuest(): array
+    public function createForGuest(bool $aiEnabled = false): array
     {
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
 
-        $conversation = DB::transaction(function () use ($token): Conversation {
+        $conversation = DB::transaction(function () use ($token, $aiEnabled): Conversation {
             $conversation = Conversation::query()->create([
                 'status' => ConversationStatus::Open,
+                'ai_enabled' => $aiEnabled,
             ]);
 
             Participant::query()->create([
@@ -35,14 +36,29 @@ class ConversationService
         return ['conversation' => $conversation, 'token' => $token];
     }
 
-    public function updateStatus(Conversation $conversation, ConversationStatus $status): Conversation
+    /**
+     * Change the status and/or pause or resume the AI first responder.
+     *
+     * Pausing only applies to conversations that were created with the AI enabled.
+     */
+    public function update(Conversation $conversation, ?ConversationStatus $status = null, ?bool $aiPaused = null): Conversation
     {
-        return DB::transaction(function () use ($conversation, $status): Conversation {
+        return DB::transaction(function () use ($conversation, $status, $aiPaused): Conversation {
             $lockedConversation = Conversation::query()
                 ->lockForUpdate()
                 ->findOrFail($conversation->id);
 
-            $lockedConversation->update(['status' => $status]);
+            if ($status !== null) {
+                $lockedConversation->status = $status;
+            }
+
+            if ($aiPaused !== null && $lockedConversation->ai_enabled) {
+                $lockedConversation->ai_paused_at = $aiPaused
+                    ? ($lockedConversation->ai_paused_at ?? now())
+                    : null;
+            }
+
+            $lockedConversation->save();
 
             return $lockedConversation;
         });

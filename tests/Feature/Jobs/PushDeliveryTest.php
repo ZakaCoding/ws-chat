@@ -45,6 +45,21 @@ class PushDeliveryTest extends TestCase
         Queue::assertPushed(SendWebPush::class, 1);
     }
 
+    public function test_assistant_reply_does_not_notify_anyone(): void
+    {
+        config(['push.enabled' => true]);
+        Queue::fake([SendWebPush::class]);
+        $guest = Participant::factory()->create();
+        PushSubscription::factory()->create(['participant_id' => $guest->id]);
+        $operator = User::factory()->create(['is_operator' => true]);
+        $token = $operator->createToken('phone', ['chat:read']);
+        PushSubscription::factory()->create(['participant_id' => null, 'personal_access_token_id' => $token->accessToken->id, 'owner_key' => 'operator:'.$token->accessToken->id]);
+        $assistant = Participant::factory()->assistant()->create(['conversation_id' => $guest->conversation_id]);
+        $message = Message::factory()->create(['conversation_id' => $guest->conversation_id, 'participant_id' => $assistant->id]);
+        (new DispatchMessageNotifications($message->id))->handle();
+        Queue::assertNothingPushed();
+    }
+
     public function test_expired_operator_token_is_removed_without_delivery(): void
     {
         config(['push.enabled' => true]);

@@ -25,7 +25,8 @@ class UpdateConversationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status' => ['required', Rule::enum(ConversationStatus::class)],
+            'status' => ['required_without:ai_paused', Rule::enum(ConversationStatus::class)],
+            'ai_paused' => ['sometimes', 'boolean'],
         ];
     }
 }

@@ -23,6 +23,7 @@ class ConversationController extends Controller
         ]);
 
         $conversations = Conversation::query()
+            ->withCount('assistantMessages')
             ->orderByRaw('CASE WHEN last_message_at IS NULL THEN 1 ELSE 0 END')
             ->orderByDesc('last_message_at')
             ->orderByDesc('created_at')
@@ -51,9 +52,13 @@ class ConversationController extends Controller
         Conversation $conversation,
         ConversationService $conversations,
     ): ConversationResource {
-        $conversation = $conversations->updateStatus(
+        $status = $request->validated('status');
+        $aiPaused = $request->validated('ai_paused');
+
+        $conversation = $conversations->update(
             $conversation,
-            ConversationStatus::from((string) $request->validated('status')),
+            $status === null ? null : ConversationStatus::from((string) $status),
+            $aiPaused === null ? null : (bool) $aiPaused,
         );
 
         return new ConversationResource($conversation);

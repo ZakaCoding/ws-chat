@@ -22,7 +22,7 @@ class DispatchMessageNotifications implements ShouldQueue
             return;
         }
         $message = Message::with('participant')->find($this->messageId);
-        if ($message === null) {
+        if ($message === null || $message->participant->type === ParticipantType::Assistant) {
             return;
         }
         $query = PushSubscription::query();
