@@ -13,4 +13,11 @@ return [
         'operator_messages_per_minute' => (int) env('CHAT_OPERATOR_MESSAGE_RATE', 30),
     ],
     'operator_token_ttl_days' => (int) env('OPERATOR_TOKEN_TTL_DAYS', 90),
+
+    // Zaka Desk signs in with an HttpOnly cookie. Its token lasts this many
+    // days and the window slides forward each time the Desk opens.
+    'operator_session' => [
+        'cookie' => env('OPERATOR_SESSION_COOKIE', '__Host-zc_desk'),
+        'days' => (int) env('OPERATOR_SESSION_DAYS', 30),
+    ],
 ];
