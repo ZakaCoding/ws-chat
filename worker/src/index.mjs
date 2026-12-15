@@ -63,8 +63,10 @@ export function toChat(messages) {
   return chat;
 }
 
-// Workers AI returns either { response } or an OpenAI-style { choices }.
+// Workers AI returns either { response } or an OpenAI-style { choices }. A
+// reply cut off by the token limit is not sent: the next model gets a go.
 export function readReply(result) {
+  if (result?.choices?.[0]?.finish_reason === 'length') return '';
   const text = typeof result?.response === 'string'
     ? result.response
     : result?.choices?.[0]?.message?.content;
@@ -78,7 +80,9 @@ export async function reply(env, messages) {
     try {
       const result = await env.AI.run(
         model,
-        { messages: chat, max_tokens: 400, temperature: 0.4, ...(model.includes('glm') ? { chat_template_kwargs: { enable_thinking: false } } : {}) },
+        // Both models think before answering unless told not to, and the
+        // thinking would eat the token budget (a reply was cut mid-sentence).
+        { messages: chat, max_tokens: 500, temperature: 0.4, chat_template_kwargs: { enable_thinking: false } },
         { gateway: { id: env.AI_GATEWAY_ID || 'zakacoding-chat', skipCache: true } },
       );
       const text = readReply(result);

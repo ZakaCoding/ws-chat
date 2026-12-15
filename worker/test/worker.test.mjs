@@ -37,6 +37,7 @@ test('reads both response shapes and strips thinking', () => {
   assert.equal(readReply({ response: ' Hello ' }), 'Hello');
   assert.equal(readReply({ choices: [{ message: { content: '<think>hmm</think>Hi there' } }] }), 'Hi there');
   assert.equal(readReply({}), '');
+  assert.equal(readReply({ choices: [{ finish_reason: 'length', message: { content: 'He builds Design Studio with its' } }] }), '', 'a cut-off reply is dropped');
 });
 
 test('replies through the gateway with the first model', async () => {
@@ -46,7 +47,8 @@ test('replies through the gateway with the first model', async () => {
   assert.deepEqual(await res.json(), { reply: 'He builds Design Studio.', model: MODELS[0] });
   assert.equal(seen[0].options.gateway.id, 'zakacoding-chat');
   assert.equal(seen[0].options.gateway.skipCache, true);
-  assert.equal(seen[0].input.max_tokens, 400);
+  assert.equal(seen[0].input.max_tokens, 500);
+  assert.deepEqual(seen[0].input.chat_template_kwargs, { enable_thinking: false });
 });
 
 test('falls back to the second model, then gives up with 502', async () => {
