@@ -101,6 +101,23 @@ The event data is exactly the REST message resource:
 
 Guest credentials contain 256 bits of random entropy and are encoded as URL-safe base64. Only a SHA-256 digest is stored. Every lookup includes both the requested conversation and token digest, and the token is never included in message or event payloads.
 
+## AI first responder
+
+An AI assistant can answer visitors until Zaka joins. It is off unless `AI_ENABLED=true` **and** the conversation was created with `POST /api/conversations` and `{"ai": true}` (only the homepage sidebar sends it; other chats stay human-only). Conversation resources expose `ai_enabled`, `ai_active` and `ai_paused_at`.
+
+When a visitor sends a new message to an active conversation, the queued `GenerateAiReply` job broadcasts `assistant.typing` (`{"typing": true}`, then `false` if no reply is stored) on `private-conversation.{id}`, posts the last `AI_HISTORY` messages to `AI_URL` with `Authorization: Bearer AI_SECRET` as `{"conversation_id": "...", "messages": [{"role": "visitor|assistant|zaka", "body": "..."}]}`, and stores the `reply` of the `200` response as a message from the `assistant` participant ("Zaka's AI"), broadcast as a normal `message.created`. A reply is skipped if the visitor wrote again meanwhile (the later message gets its own reply) or the AI was paused. Failures and timeouts are logged without message text and not retried; the visitor just waits for Zaka. Assistant messages never send "Zaka replied" pushes. Each conversation gets at most `AI_MAX_REPLIES` AI replies.
+
+Handoff: the first operator reply pauses the AI for that conversation. The operator can also pause or resume it with `PATCH /api/operator/conversations/{id}` and `{"ai_paused": true|false}` (`status` is optional when `ai_paused` is sent).
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `AI_ENABLED` | `false` | Global switch |
+| `AI_URL` | | Reply endpoint |
+| `AI_SECRET` | | Bearer secret sent to `AI_URL` |
+| `AI_TIMEOUT` | `25` | HTTP timeout in seconds (capped at 40, below the job timeout) |
+| `AI_MAX_REPLIES` | `20` | AI replies per conversation |
+| `AI_HISTORY` | `20` | Messages sent as context |
+
 ## Tests
 
 ```bash
