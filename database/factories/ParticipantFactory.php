@@ -39,4 +39,14 @@ class ParticipantFactory extends Factory
             'token_hash' => null,
         ]);
     }
+
+    public function assistant(): static
+    {
+        return $this->state(fn (): array => [
+            'user_id' => null,
+            'type' => ParticipantType::Assistant,
+            'name' => "Zaka's AI",
+            'token_hash' => null,
+        ]);
+    }
 }

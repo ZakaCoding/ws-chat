@@ -7,12 +7,17 @@ use App\Http\Resources\ConversationResource;
 use App\Models\Conversation;
 use App\Services\ConversationService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ConversationController extends Controller
 {
-    public function store(ConversationService $conversations): JsonResponse
+    public function store(Request $request, ConversationService $conversations): JsonResponse
     {
-        $result = $conversations->createForGuest();
+        $request->validate([
+            'ai' => ['sometimes', 'boolean'],
+        ]);
+
+        $result = $conversations->createForGuest($request->boolean('ai'));
         $conversation = $result['conversation'];
 
         return response()->json([
@@ -20,6 +25,8 @@ class ConversationController extends Controller
                 'id' => $conversation->id,
                 'token' => $result['token'],
                 'status' => $conversation->status->value,
+                'ai_enabled' => $conversation->ai_enabled,
+                'ai_active' => $conversation->isAiActive(),
                 'created_at' => $conversation->created_at->toISOString(),
             ],
         ], 201);

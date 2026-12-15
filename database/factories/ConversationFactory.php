@@ -30,4 +30,11 @@ class ConversationFactory extends Factory
             'status' => ConversationStatus::Closed,
         ]);
     }
+
+    public function aiEnabled(): static
+    {
+        return $this->state(fn (): array => [
+            'ai_enabled' => true,
+        ]);
+    }
 }
