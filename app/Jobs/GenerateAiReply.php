@@ -6,6 +6,7 @@ use App\Events\AssistantTyping;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\ParticipantType;
+use App\Services\AiBudget;
 use App\Services\MessageService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,9 +32,14 @@ class GenerateAiReply implements ShouldQueue
 
     public bool $failOnTimeout = true;
 
-    public function __construct(public string $messageId) {}
+    public function __construct(public string $messageId)
+    {
+        // Its own queue and worker: a slow model must not hold up push
+        // notifications to Zaka.
+        $this->onQueue('ai');
+    }
 
-    public function handle(MessageService $messages): void
+    public function handle(MessageService $messages, AiBudget $budget): void
     {
         $message = Message::query()->with(['participant', 'conversation'])->find($this->messageId);
         if ($message === null || $message->participant->type !== ParticipantType::Guest) {
@@ -47,6 +53,12 @@ class GenerateAiReply implements ShouldQueue
 
         if (blank(config('ai.url'))) {
             Log::warning('AI first responder is enabled but AI_URL is not set.', ['conversation_id' => $conversation->id]);
+
+            return;
+        }
+
+        if (! $budget->take($conversation->id)) {
+            Log::info('AI first responder budget spent; leaving the visitor to Zaka.', ['conversation_id' => $conversation->id]);
 
             return;
         }
@@ -96,19 +108,30 @@ class GenerateAiReply implements ShouldQueue
             ->where('conversation_id', $conversation->id)
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(max(1, (int) config('ai.history', 20)))
-            ->get()
-            ->reverse()
-            ->map(fn (Message $message): array => [
-                'role' => match ($message->participant->type) {
+            ->limit(max(1, (int) config('ai.history', 12)))
+            ->get();
+
+        // Newest first, each message cut to message_chars, until history_chars
+        // is used up; the newest always goes.
+        $budget = max(1, (int) config('ai.history_chars', 8000));
+        $each = max(1, (int) config('ai.message_chars', 1500));
+        $kept = [];
+        foreach ($history as $item) {
+            $body = mb_substr($item->body, 0, $each);
+            if ($kept !== [] && $budget - mb_strlen($body) < 0) {
+                break;
+            }
+            $budget -= mb_strlen($body);
+            $kept[] = [
+                'role' => match ($item->participant->type) {
                     ParticipantType::Guest => 'visitor',
                     ParticipantType::Assistant => 'assistant',
                     ParticipantType::Operator => 'zaka',
                 },
-                'body' => $message->body,
-            ])
-            ->values()
-            ->all();
+                'body' => $body,
+            ];
+        }
+        $history = array_reverse($kept);
 
         $context = ['conversation_id' => $conversation->id];
 

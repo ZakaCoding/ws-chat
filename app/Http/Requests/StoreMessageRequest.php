@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Conversation;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -22,8 +23,14 @@ class StoreMessageRequest extends FormRequest
      */
     public function rules(): array
     {
+        // A visitor's message in an AI conversation is short, like an old tweet.
+        $conversation = $this->route('conversation');
+        $max = $conversation instanceof Conversation && $conversation->ai_enabled
+            ? (int) config('ai.guest_message_max', 280)
+            : 4096;
+
         return [
-            'body' => ['required', 'string', 'max:4096'],
+            'body' => ['required', 'string', 'max:'.$max],
             'client_message_id' => ['nullable', 'uuid'],
         ];
     }
