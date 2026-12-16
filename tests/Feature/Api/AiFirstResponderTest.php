@@ -79,6 +79,7 @@ class AiFirstResponderTest extends TestCase
             && $request->data() === [
                 'conversation_id' => $conversationId,
                 'messages' => [['role' => 'visitor', 'body' => 'Are you available?']],
+                'last' => false,
             ]);
         $reply = Message::query()->with('participant')->where('conversation_id', $conversationId)->latest('id')->firstOrFail();
         $this->assertSame('Hi! Zaka will be here soon.', $reply->body);
@@ -135,6 +136,22 @@ class AiFirstResponderTest extends TestCase
             ->assertCreated();
 
         Queue::assertNotPushed(GenerateAiReply::class);
+    }
+
+    public function test_the_last_allowed_reply_is_marked_so_the_ai_signs_off(): void
+    {
+        config(['ai.max_replies_per_conversation' => 2]);
+        Http::preventStrayRequests();
+        Http::fake([self::AI_URL => Http::response(['reply' => 'Battery low, Zaka takes it from here!', 'model' => 'test-model'])]);
+        Event::fake([MessageCreated::class, AssistantTyping::class]);
+        [$conversationId, $token] = $this->createGuestConversation(ai: true);
+
+        $this->withToken($token)->postJson('/api/conversations/'.$conversationId.'/messages', ['body' => 'One'])->assertCreated();
+        $this->withToken($token)->postJson('/api/conversations/'.$conversationId.'/messages', ['body' => 'Two'])->assertCreated();
+
+        $sent = Http::recorded()->map(fn (array $pair): bool => $pair[0]->data()['last'])->values()->all();
+        $this->assertSame([false, true], $sent);
+        $this->assertFalse(Conversation::query()->findOrFail($conversationId)->isAiActive());
     }
 
     public function test_no_reply_is_queued_when_reply_limit_is_reached(): void

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { MODELS, defuse, readReply, toChat, validate } from '../src/index.mjs';
+import worker, { MODELS, defuse, guessLanguage, jakartaNow, readReply, toChat, validate } from '../src/index.mjs';
 
 const SECRET = 'test-secret';
 const call = (body, { auth = `Bearer ${SECRET}`, env = {} } = {}) => worker.fetch(
@@ -120,4 +120,33 @@ test('the rate limiters turn requests away with 429', async () => {
   assert.equal((await call({ ...ok, conversation_id: 'c1' }, { env: { ...ai(run), PER_CONVERSATION: deny, GLOBAL: allow } })).status, 429);
   assert.equal((await call(ok, { env: { ...ai(run), PER_CONVERSATION: allow, GLOBAL: deny } })).status, 429);
   assert.equal((await call(ok, { env: { ...ai(run), PER_CONVERSATION: allow, GLOBAL: allow } })).status, 200);
+});
+
+test('the system prompt carries Jakarta time, and the last reply a sign-off', () => {
+  const at = new Date('2026-12-16T09:54:00Z');
+  const plain = toChat([{ role: 'visitor', body: 'is he awake?' }], 'zaka-abc12345', { now: at })[0].content;
+  assert.match(plain, /16 December at 16:54 in Jakarta/);
+  assert.equal(jakartaNow(at).includes('16:54'), true);
+  assert.doesNotMatch(plain, /last reply/);
+  const last = toChat([{ role: 'visitor', body: 'hi' }], 'zaka-abc12345', { now: at, last: true, theme: 'you ran out of coffee' })[0].content;
+  assert.match(last, /This is your last reply in this chat/);
+  assert.match(last, /you ran out of coffee/);
+});
+
+test('the reply route passes last only when it is exactly true', async () => {
+  const seen = [];
+  const run = async (model, input) => { seen.push(input.messages[0].content.includes('last reply')); return { response: 'Bye!' }; };
+  await call({ ...ok, last: true }, { env: ai(run) });
+  await call({ ...ok, last: 'yes' }, { env: ai(run) });
+  await call(ok, { env: ai(run) });
+  assert.deepEqual(seen, [true, false, false]);
+});
+
+test('guessLanguage reads the latest message only, and stays quiet when unsure', () => {
+  assert.equal(guessLanguage('nothing, just chit chat hehe'), 'English');
+  assert.equal(guessLanguage('anjaay keren, zaka kerja dimana?'), 'Bahasa Indonesia');
+  assert.equal(guessLanguage('dia kamar berapa di kos'), 'Bahasa Indonesia');
+  assert.equal(guessLanguage('Is he awake now'), 'English');
+  assert.equal(guessLanguage('wkwk'), null);
+  assert.equal(guessLanguage('hehe ok'), null);
 });
