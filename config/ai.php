@@ -13,6 +13,10 @@ return [
     'history_chars' => (int) env('AI_HISTORY_CHARS', 8000),
     'message_chars' => (int) env('AI_MESSAGE_CHARS', 1500),
 
+    // While the AI answers a conversation, Zaka gets a push for its first
+    // guest message, then at most one per this many minutes.
+    'owner_push_every_minutes' => (int) env('AI_OWNER_PUSH_EVERY_MINUTES', 15),
+
     // A visitor's message in an AI conversation, like an old tweet.
     'guest_message_max' => (int) env('AI_GUEST_MESSAGE_MAX', 280),
 

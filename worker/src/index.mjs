@@ -108,7 +108,7 @@ export async function reply(env, messages) {
         model,
         // Both models think before answering unless told not to, and the
         // thinking would eat the token budget (a reply was cut mid-sentence).
-        { messages: chat, max_tokens: MAX_TOKENS, temperature: 0.4, chat_template_kwargs: { enable_thinking: false } },
+        { messages: chat, max_tokens: MAX_TOKENS, temperature: 0.7, chat_template_kwargs: { enable_thinking: false } },
         { gateway: { id: env.AI_GATEWAY_ID || 'zakacoding-chat', skipCache: true } },
       );
       // An answer, even an empty one, ends here: the fallback is for a model
@@ -125,8 +125,8 @@ export async function reply(env, messages) {
 // Turnstile: ws-chat sends the visitor's token here before giving a new
 // conversation the AI, so the secret never leaves Cloudflare. The token must
 // be fresh, for the chat action, and from zakacoding.dev.
-export const TURNSTILE_HOSTS = ['zakacoding.dev', 'www.zakacoding.dev'];
-export const TURNSTILE_ACTION = 'chat-ai';
+const TURNSTILE_HOSTS = ['zakacoding.dev', 'www.zakacoding.dev'];
+const TURNSTILE_ACTION = 'chat-ai';
 
 async function verifyTurnstile(request, env) {
   if (!env.TURNSTILE_SECRET) return false;

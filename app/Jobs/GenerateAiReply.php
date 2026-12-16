@@ -59,6 +59,7 @@ class GenerateAiReply implements ShouldQueue
 
         if (! $budget->take($conversation->id)) {
             Log::info('AI first responder budget spent; leaving the visitor to Zaka.', ['conversation_id' => $conversation->id]);
+            DispatchMessageNotifications::dispatch($message->id, true);
 
             return;
         }
@@ -69,6 +70,9 @@ class GenerateAiReply implements ShouldQueue
         try {
             $reply = $this->requestReply($conversation);
             if ($reply === null) {
+                // No answer from the AI: make sure Zaka hears about this one.
+                DispatchMessageNotifications::dispatch($message->id, true);
+
                 return;
             }
 
