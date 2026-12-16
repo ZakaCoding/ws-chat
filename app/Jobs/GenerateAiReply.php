@@ -146,6 +146,8 @@ class GenerateAiReply implements ShouldQueue
                 ->post((string) config('ai.url'), [
                     'conversation_id' => $conversation->id,
                     'messages' => $history,
+                    // The last reply Zaka's AI may send here signs off with a joke.
+                    'last' => $conversation->assistantMessages()->count() + 1 >= (int) config('ai.max_replies_per_conversation', 20),
                 ]);
         } catch (ConnectionException $exception) {
             Log::warning('AI first responder request failed.', $context + ['error' => $exception::class]);
