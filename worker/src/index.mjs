@@ -109,6 +109,23 @@ export function toChat(messages, marker = `zaka-${crypto.randomUUID().slice(0, 8
   return chat;
 }
 
+// Drops every <think>…</think> block. A loop over indexOf, not a regex: a lazy
+// [\s\S]*? backtracks on a reply full of unclosed <think> tags (CodeQL
+// js/polynomial-redos); this stays linear.
+export function stripThinking(text) {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = text.indexOf('<think>', at);
+    if (open < 0) break;
+    const close = text.indexOf('</think>', open + 7);
+    if (close < 0) break;
+    out += text.slice(at, open);
+    at = close + 8;
+  }
+  return out + text.slice(at);
+}
+
 // Workers AI returns either { response } or an OpenAI-style { choices }. A
 // reply cut off by the token limit ends at its last whole sentence; asking a
 // second model would double the cost of every "write me an essay".
@@ -117,7 +134,7 @@ export function readReply(result) {
     ? result.response
     : result?.choices?.[0]?.message?.content;
   if (typeof text !== 'string') return '';
-  let clean = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  let clean = stripThinking(text).trim();
   const cut = result?.choices?.[0]?.finish_reason === 'length' || clean.length > MAX_REPLY;
   if (cut) {
     clean = clean.slice(0, MAX_REPLY);
